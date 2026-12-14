@@ -1,0 +1,45 @@
+name: empapp
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: empapp-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD must be set}
+      MYSQL_DATABASE: ${DB_NAME:-employees_db}
+      MYSQL_USER: ${DB_USER:-empapp}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks: [appnet]
+
+  web:
+    build: ./web
+    image: empapp-web:latest
+    container_name: empapp-web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_NAME: ${DB_NAME:-employees_db}
+      DB_USER: ${DB_USER:-empapp}
+      DB_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "${APP_PORT:-8200}:80"
+    networks: [appnet]
+
+networks:
+  appnet:
+    name: empapp_net
+
+volumes:
+  db_data:
